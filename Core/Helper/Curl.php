@@ -162,6 +162,32 @@ class Curl extends AbstractHelper
     }
 
     /**
+     * Unsubscribe a contact; the API has no device_type, so a channel is picked by its hwid form.
+     *
+     * @param string $hwid
+     * @param int|string|null $storeId store whose Pushwoosh project holds the contact
+     *
+     * @return array
+     * @throws \GuzzleHttp\Exception\GuzzleException
+     */
+    public function unregisterDevice(string $hwid, $storeId = null): array
+    {
+        $apiUrl = $this->pushwooshHelper->getApiUrl($storeId);
+        $apiKey = $this->pushwooshHelper->getApiKey($storeId);
+        $appCode = $this->pushwooshHelper->getAppCode($storeId);
+
+        $url = $apiUrl . '/json/1.3/unregisterDevice';
+        $headers = $this->getHeaders($apiKey);
+
+        $bodyData = $this->jsonHelper->serialize([
+            'application' => $appCode,
+            'hwid' => $hwid,
+        ]);
+
+        return $this->sendRequestRest('POST', $url, $headers, $bodyData);
+    }
+
+    /**
      * Post events
      *
      * @param string $eventName

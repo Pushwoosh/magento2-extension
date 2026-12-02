@@ -268,13 +268,14 @@ class AbandonedCartSendData extends AbstractModel
         $this->logger->info('cart',  array('cart' => $abandonedCart));
 
         $quote = $this->quoteRepository->get($abandonedCart->getEntityId());
+        // GraphQL setGuestEmailOnCart stores the email on the quote only, the billing address stays empty
+        $cartEmail = $quote->getBillingAddress()->getEmail() ?: $quote->getCustomerEmail();
         if ($this->isGuest($quote) || ($abandonedCart->getCustomerId() && (!$this->getCustomer($abandonedCart->getCustomerId())->getId() || !$this->getCustomer($abandonedCart->getCustomerId())->getEmail() ))) {
-            $customerEmail = $quote->getBillingAddress()->getEmail();
-            if (!$customerEmail) {
+            if (!$cartEmail) {
                 throw new \Exception("Customer Email does not exist.");
             }
 
-            $pwCustomer = $this->customer->createGuestCustomer($quote->getBillingAddress(), $quote->getStoreId());
+            $pwCustomer = $this->customer->createGuestCustomer($quote->getBillingAddress(), $quote->getStoreId(), $cartEmail);
             $mageCustomer = null;
 
         } else {
@@ -284,28 +285,28 @@ class AbandonedCartSendData extends AbstractModel
 
         $this->customerId = $pwCustomer;
 
-        $abandonedCart->collectTotals();
+        // stored totals, not collectTotals: cron has no currency session, so totals would be redone in the default one
+        $totalsAddress = $quote->isVirtual() ? $quote->getBillingAddress() : $quote->getShippingAddress();
         $quoteItemsData = $this->getQuoteItemsData($abandonedCart->getEntityId(), $abandonedCart->getStoreId());
-        $abandonedCartRepository = $this->quoteRepository->get($abandonedCart->getId());
-        $abandonedUpdateDate = $abandonedCartRepository->getUpdatedAt();
+        $abandonedUpdateDate = $quote->getUpdatedAt();
         if(is_null($abandonedUpdateDate)){
-            $abandonedUpdateDate = $abandonedCartRepository->getCreatedAt();
+            $abandonedUpdateDate = $quote->getCreatedAt();
         }
 
         $timezone = $this->dateTime->getConfigTimezone(\Magento\Store\Model\ScopeInterface::SCOPE_STORES, $abandonedCart->getStoreId());
 
         $abandonedCartData = [
-            "email" => $quote->getBillingAddress()->getEmail(),
+            "email" => $cartEmail,
             "items" => $quoteItemsData,
             "orderUrl" => $this->urlBuilder->setScope($abandonedCart->getStoreId())->getDirectUrl('checkout/cart'),
             "abandonedDate" => $this->dateTime->date(strtotime($abandonedUpdateDate),NULL,$timezone)->format('Y-m-d\TH:i:sP'),
-            "createdDate" => $this->dateTime->date(strtotime($abandonedCartRepository->getCreatedAt()),NULL,$timezone)->format('Y-m-d\TH:i:sP'),
-            "shippingMethod" => $abandonedCart->getShippingAddress()->getShippingMethod(),
-            "totalPrice" => (float)$abandonedCart->getGrandTotal(),
-            "shippingAmount" => (float)$abandonedCart->getShippingAmount(),
-            "taxAmount" => (float)$abandonedCart->getTaxAmount(),
-            "discountAmount" => (float)$abandonedCart->getDiscountAmount(),
-            "currency" => $abandonedCart->getGlobalCurrencyCode(),
+            "createdDate" => $this->dateTime->date(strtotime($quote->getCreatedAt()),NULL,$timezone)->format('Y-m-d\TH:i:sP'),
+            "shippingMethod" => $quote->getShippingAddress()->getShippingMethod(),
+            "totalPrice" => (float)$quote->getGrandTotal(),
+            "shippingAmount" => (float)$totalsAddress->getShippingAmount(),
+            "taxAmount" => (float)$totalsAddress->getTaxAmount(),
+            "discountAmount" => abs((float)$totalsAddress->getDiscountAmount()),
+            "currency" => $quote->getQuoteCurrencyCode(),
             "orderId" => $abandonedCart->getEntityId(),
             "customerId" => $this->customerId,
         ];
@@ -412,13 +413,17 @@ class AbandonedCartSendData extends AbstractModel
      */
     private function saveResult($quoteId, $syncStatus): void
     {
-        $quoteModel = $this->cartRepositoryInterface->get($quoteId);
-        if ($quoteModel->getEntityId()) {
-            $quoteModel->setPwSyncStatus($syncStatus);
-            $quoteModel->setPwSyncedDate(new \Zend_Db_Expr('CURRENT_TIMESTAMP'));
-
-        }
-        $quoteModel->save();
+        // a quote save resets quote_currency_code to the store default, so only the sync columns are written
+        $resource = $this->quoteResourceCollectionFactory->create()->getResource();
+        $resource->getConnection()->update(
+            $resource->getMainTable(),
+            [
+                'pw_sync_status' => $syncStatus,
+                'pw_synced_date' => new \Zend_Db_Expr('CURRENT_TIMESTAMP'),
+                'updated_at' => new \Zend_Db_Expr('updated_at'),
+            ],
+            ['entity_id = ?' => (int)$quoteId]
+        );
     }
 
     /**

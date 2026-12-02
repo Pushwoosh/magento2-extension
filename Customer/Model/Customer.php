@@ -5,7 +5,6 @@ namespace Pushwoosh\Customer\Model;
 use Pushwoosh\Core\Helper\Curl;
 use Pushwoosh\Core\Helper\Data as CoreHelper;
 use Pushwoosh\Core\Logger\Logger as PushwooshLogger;
-use Pushwoosh\Core\Model\Config\Source\UserIdAttribute;
 use Pushwoosh\Core\Model\UserIdResolver;
 use Pushwoosh\Customer\Helper\Data as CustomerHelper;
 use Pushwoosh\Customer\Model\Config\CronConfig;
@@ -25,7 +24,18 @@ class Customer
 
     const PW_SYNC_STATUS = "pw_sync_status";
 
+    const PW_SYNCED_PHONE = 'pw_synced_phone';
+
     const EVENT_REGISTERED = 'PW_CustomerRegistered';
+
+    private const DEVICE_TYPE_EMAIL = 14;
+
+    private const DEVICE_TYPE_SMS = 18;
+
+    private const DEVICE_TYPE_WHATSAPP = 21;
+
+    // device-api stores a WhatsApp contact under this prefix, so the number alone would hit the SMS one
+    private const WHATSAPP_HWID_PREFIX = 'whatsapp:';
 
     /**
      * @var AddressRepositoryInterface
@@ -46,8 +56,6 @@ class Customer
      * @var CustomerResource
      */
     protected $customerResource;
-
-
 
     /**
      * @var CustomerHelper
@@ -195,7 +203,6 @@ class Customer
         return $customerModel;
     }
 
-
     /**
      * @param int|string|null $billingId
      * @return \Magento\Customer\Api\Data\AddressInterface|null
@@ -260,7 +267,6 @@ class Customer
         }
         $this->customerResource->save($customerModel);
     }
-
 
     /**
      * @param int|string|null $storeId store the contact is synced for; defaults to the customer's own
@@ -335,14 +341,12 @@ class Customer
         }
     }
 
-
     public function updateCustomers()
     {
         $lastUpdate = $this->customerHelper->getLastCustomerUpdateSync();
         $numberOfCustomers = (int)$this->customerHelper->getNumberOfCustomers();
         $customers = $this->customerResourceCollectionFactory->create()
-            ->addAttributeToSelect(self::PW_CUSTOMER_ID)
-            ->addAttributeToSelect($this->userIdAttributesToSelect())
+            ->addAttributeToSelect('*')
             ->addAttributeToFilter(self::PW_SYNC_STATUS, ['eq' => CronConfig::SYNCED])
             ->addAttributeToFilter('updated_at', ['gt' => $lastUpdate])
             ->setOrder('updated_at', 'asc')
@@ -370,19 +374,23 @@ class Customer
         }
 
         $data['acceptsMarketing'] = (int)$this->subscriberFactory->create()->loadBySubscriberEmail($data['email'],$this->storeManager->getStore($storeId)->getWebsiteId())->isSubscribed();
-        return $this->updateCustomerInternal($data, $storeId);
+        $this->updateCustomerInternal($data, $storeId);
+
+        return $data['email'];
     }
 
     /**
      * Guest shoppers exist only as the billing address of their cart or order.
      *
+     * @param string|null $email overrides the billing address email, which a cart may not have yet
      * @throws \Exception
      */
-    public function createGuestCustomer($billingAddress, $storeId): string
+    public function createGuestCustomer($billingAddress, $storeId, ?string $email = null): string
     {
+        $email = $email ?: $billingAddress->getEmail();
         return $this->createCustomer([
-            'email' => $billingAddress->getEmail(),
-            'userId' => $this->getUserId(null, $storeId, (string)$billingAddress->getEmail()),
+            'email' => $email,
+            'userId' => $this->getUserId(null, $storeId, (string)$email),
             'firstName' => $billingAddress->getFirstname(),
             'lastName' => $billingAddress->getLastname(),
             'phone' => $billingAddress->getTelephone(),
@@ -399,13 +407,16 @@ class Customer
     {
         $storeId = $storeId ?: $this->resolveStoreId($customer);
         try {
-            $email = $this->updateCustomerInternal($this->contactBody($customer, $storeId), $storeId);
+            $contact = $this->contactBody($customer, $storeId);
+            $phones = $this->updateCustomerInternal($contact, $storeId);
         } catch (\Throwable $e) {
             if (Curl::isPushwooshUnavailable($e)) {
                 $this->markFailed($customer->getId());
             }
             throw $e;
         }
+        $email = $contact['email'];
+        $this->unregisterStalePhone($customer, $phones, $storeId);
         $this->saveResult($customer->getId(), CronConfig::SYNCED, $email);
 
         return $email;
@@ -450,7 +461,9 @@ class Customer
         $storeId = $this->resolveStoreId($customer);
         $contact = $this->contactBody($customer, $storeId);
         $userId = $contact['userId'];
-        $email = $this->updateCustomerInternal($contact, $storeId);
+        $email = $contact['email'];
+        $phones = $this->updateCustomerInternal($contact, $storeId);
+        $this->unregisterStalePhone($customer, $phones, $storeId);
         $this->curl->postEvent(self::EVENT_REGISTERED, $email, $userId, [
             'customerId' => (string)$customer->getId(),
             'email' => $email,
@@ -465,9 +478,10 @@ class Customer
     }
 
     /**
+     * @return array<int, string|null> phone registered per device type, null where the channel got none
      * @throws \Exception
      */
-    private function updateCustomerInternal($contactData, $storeId = null): string
+    private function updateCustomerInternal($contactData, $storeId = null): array
     {
         $this->logger->info('updateCustomer internal', ['tags' => array_keys($contactData), 'store_id' => $storeId]);
 
@@ -484,41 +498,82 @@ class Customer
 
         $phone = $this->phoneNormalizer->toE164($rawPhone, $country, $storeId);
         if (!empty($rawPhone) && $phone === null) {
-            $this->logger->warning('MODULE: Customer phone is not a valid number, SMS contact skipped', [
+            $this->logger->warning('MODULE: Customer phone is not a valid number, SMS and WhatsApp contacts skipped', [
                 'country' => $country,
                 'store_id' => $storeId,
             ]);
         }
 
-        if ($phone !== null && $this->customerHelper->isSmsConsentRequired($storeId)
-            && ($contactData['smsConsent'] ?? 0) !== 1) {
-            $phone = null;
+        $phones = [self::DEVICE_TYPE_SMS => $phone, self::DEVICE_TYPE_WHATSAPP => $phone];
+        if ($this->customerHelper->isSmsConsentRequired($storeId) && ($contactData['smsConsent'] ?? 0) !== 1) {
+            $phones[self::DEVICE_TYPE_SMS] = null;
+        }
+        if ($this->customerHelper->isWhatsappConsentRequired($storeId)
+            && ($contactData['whatsappConsent'] ?? 0) !== 1) {
+            $phones[self::DEVICE_TYPE_WHATSAPP] = null;
         }
 
-        $this->curl->registerDevice($email, $userId, 14, $contactData, $storeId);
-        if (!empty($phone)) {
+        $this->curl->registerDevice($email, $userId, self::DEVICE_TYPE_EMAIL, $contactData, $storeId);
+        foreach (array_filter($phones) as $deviceType => $number) {
             try {
-                $this->curl->registerDevice($phone, $userId, 18, $contactData, $storeId);
+                $this->curl->registerDevice($number, $userId, $deviceType, $contactData, $storeId);
             } catch (\Exception $e) {
-                $this->logger->error('MODULE: Customer SMS contact sync failed', ['store_id' => $storeId, 'error' => $e->getMessage()]);
+                $this->logger->error('MODULE: Customer phone contact sync failed', [
+                    'device_type' => $deviceType,
+                    'store_id' => $storeId,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
 
-        return $email;
+        return $phones;
     }
 
     /**
-     * Cron collections load few attributes; the UserID one is added so the resolver needs no extra query.
+     * Unsubscribes each channel's last synced number once that channel no longer carries it.
+     * Numbers are kept per channel, so a channel without consent is not unregistered on every sync.
+     *
+     * @param array<int, string|null> $phones
+     * @param int|string|null $storeId
      */
-    private function userIdAttributesToSelect(): array
+    private function unregisterStalePhone($customer, array $phones, $storeId): void
     {
-        $code = $this->coreHelper->getUserIdAttribute();
-        if (in_array($code, [CoreHelper::USER_ID_ATTRIBUTE_DEFAULT, UserIdAttribute::ENTITY_ID], true)) {
-            return [];
+        if (!$customer->getId()) {
+            return;
         }
 
-        // a deleted attribute would make addAttributeToSelect throw and stop the whole cron
-        return $this->customerResource->getAttribute($code) ? [$code] : [];
+        $stored = (string)$customer->getData(self::PW_SYNCED_PHONE);
+        $synced = json_decode($stored, true);
+        $synced = is_array($synced) ? $synced : [];
+        $next = [];
+        foreach ($phones as $deviceType => $number) {
+            $old = (string)($synced[$deviceType] ?? '');
+            $next[$deviceType] = (string)$number;
+            if ($old === '' || $old === $next[$deviceType]) {
+                continue;
+            }
+            $hwid = $deviceType === self::DEVICE_TYPE_WHATSAPP ? self::WHATSAPP_HWID_PREFIX . $old : $old;
+            try {
+                $this->curl->unregisterDevice($hwid, $storeId);
+            } catch (\Exception $e) {
+                $this->logger->error('MODULE: Customer old phone unregister failed', [
+                    'customer_id' => $customer->getId(),
+                    'device_type' => $deviceType,
+                    'store_id' => $storeId,
+                    'error' => $e->getMessage(),
+                ]);
+                // kept, so the next sync retries the unregister
+                $next[$deviceType] = $old;
+            }
+        }
+
+        $next = array_filter($next, 'strlen');
+        $value = $next ? (string)json_encode($next) : '';
+        if ($value !== $stored) {
+            // saveAttribute leaves updated_at alone, so the update cron does not pick the customer up again
+            $customer->setData(self::PW_SYNCED_PHONE, $value);
+            $this->customerResource->saveAttribute($customer, self::PW_SYNCED_PHONE);
+        }
     }
 
     public function syncCustomers(){
@@ -540,8 +595,7 @@ class Customer
                 ['attribute' => self::PW_SYNC_STATUS,'null' => true ],
                 ['attribute' => self::PW_SYNC_STATUS,'neq' => CronConfig::SYNCED ]
             ])
-            ->addAttributeToSelect(self::PW_SYNC_STATUS)
-            ->addAttributeToSelect($this->userIdAttributesToSelect())
+            ->addAttributeToSelect('*')
             ->setPageSize($numberOfCustomers);
 
         foreach ($customers as $customer) {

@@ -267,7 +267,7 @@ class OrderDataSend
                 "totalPrice" => (float)$order->getGrandTotal(),
                 "shippingAmount" => (float)$order->getShippingAmount(),
                 "taxAmount" => (float)$order->getTaxAmount(),
-                "discountAmount" => (float)$order->getDiscountAmount(),
+                "discountAmount" => abs((float)$order->getDiscountAmount()),
                 "currency" => $order->getOrderCurrencyCode(),
                 "orderNumber" => $order->getIncrementId(),
                 "status" => $order->getStatus(),
