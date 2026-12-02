@@ -15,6 +15,7 @@ class Data extends AbstractHelper
     const PUSHWOOSH_CUSTOMER_SMS_CONSENT_ATTRIBUTE = "pushwoosh/customer/sms_consent_attribute";
     const PUSHWOOSH_CUSTOMER_WHATSAPP_CONSENT_ATTRIBUTE = "pushwoosh/customer/whatsapp_consent_attribute";
     const PUSHWOOSH_CUSTOMER_REQUIRE_SMS_CONSENT = "pushwoosh/customer/require_sms_consent";
+    const PUSHWOOSH_CUSTOMER_REQUIRE_WHATSAPP_CONSENT = "pushwoosh/customer/require_whatsapp_consent";
 
     /**
      * @var \Magento\Framework\App\Config\ConfigResource\ConfigInterface
@@ -113,6 +114,15 @@ class Data extends AbstractHelper
     {
         return $this->scopeConfig->isSetFlag(
             self::PUSHWOOSH_CUSTOMER_REQUIRE_SMS_CONSENT,
+            ScopeInterface::SCOPE_STORES,
+            $scopeCode
+        );
+    }
+
+    public function isWhatsappConsentRequired($scopeCode = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(
+            self::PUSHWOOSH_CUSTOMER_REQUIRE_WHATSAPP_CONSENT,
             ScopeInterface::SCOPE_STORES,
             $scopeCode
         );

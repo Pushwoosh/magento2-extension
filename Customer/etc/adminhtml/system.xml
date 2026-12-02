@@ -69,6 +69,11 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment><![CDATA[When enabled, a phone becomes an SMS contact only if the SMS consent attribute is set. Guests never have it.]]></comment>
                 </field>
+                <field id="require_whatsapp_consent" translate="label comment" type="select" sortOrder="29" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Create WhatsApp Contact Only With Consent</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[When enabled, a phone becomes a WhatsApp contact only if the WhatsApp consent attribute is set. Guests never have it.]]></comment>
+                </field>
                 <field id="number_of_customers" translate="label comment" type="text" sortOrder="30" showInDefault="1">
                     <label>Number of customers</label>
                     <validate>required-entry validate-number validate-greater-than-zero validate-integer</validate>
