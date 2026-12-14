@@ -8,6 +8,10 @@ class CronConfig extends \Magento\Framework\App\Config\Value
     const NOT_SYNCED = 0;
     const FAIL_SYNCED = 2;
     const REGISTRATION_PENDING = 3;
+    const REGISTRATION_SENDING = 4;
+
+    // a registration in these states is owned by the registration flow, not by a plain contact update
+    const REGISTRATION_STATUSES = [self::REGISTRATION_PENDING, self::REGISTRATION_SENDING];
 
     /**
      * Cron string path

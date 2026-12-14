@@ -1,12 +1,6 @@
 <?xml version="1.0"?>
 
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../lib/internal/Magento/Framework/ObjectManager/etc/config.xsd">
-    <type name="Magento\Checkout\Model\PaymentInformationManagement">
-        <plugin name="after_guest_payment_information" type="Pushwoosh\AbandonedCart\Plugin\Checkout\Model\PaymentInformationManagementPlugin"/>
-    </type>
-    <type name="Magento\Checkout\Model\GuestPaymentInformationManagement">
-        <plugin name="after_guest_payment_information" type="Pushwoosh\AbandonedCart\Plugin\Checkout\Model\GuestPaymentInformationManagementPlugin"/>
-    </type>
     <preference for="Magento\Quote\Model\ResourceModel\Quote\Collection" type="Pushwoosh\AbandonedCart\Model\ResourceModel\Quote\Collection" />
     <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
         <arguments>

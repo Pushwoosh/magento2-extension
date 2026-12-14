@@ -54,6 +54,11 @@
                     <frontend_model>Pushwoosh\Customer\Block\Adminhtml\System\Config\Form\Field\CustomerCustomFields</frontend_model>
                     <backend_model>Magento\Config\Model\Config\Backend\Serialized\ArraySerialized</backend_model>
                 </field>
+                <field id="phone_attribute" translate="label comment" type="select" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Phone Attribute</label>
+                    <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>
+                    <comment><![CDATA[Customer attribute holding the phone for SMS and WhatsApp contacts. When not used or empty for a customer, the telephone of the default billing address is taken. A number without a country code gets the billing address country, or the store default country.]]></comment>
+                </field>
                 <field id="sms_consent_attribute" translate="label comment" type="select" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>SMS Consent Attribute</label>
                     <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>

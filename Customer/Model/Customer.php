@@ -26,7 +26,27 @@ class Customer
 
     const PW_SYNCED_PHONE = 'pw_synced_phone';
 
+    const PW_SYNC_ATTEMPTS = 'pw_sync_attempts';
+
+    // after this many rejected sends the cron stops retrying a customer until it is saved again
+    public const MAX_SYNC_ATTEMPTS = 5;
+
+    // the queue consumer gets this head start on a fresh registration before the cron sends it
+    private const REGISTRATION_GRACE_SECONDS = 300;
+
+    // an older registration is synced as a contact only, so a late backlog does not start welcome journeys
+    private const REGISTRATION_EVENT_MAX_AGE_SECONDS = 86400;
+
     const EVENT_REGISTERED = 'PW_CustomerRegistered';
+
+    // contactBody() fills these itself; a custom field mapped onto one would silently replace it
+    public const SYSTEM_CONTACT_KEYS = [
+        'email', 'userId', 'firstName', 'lastName', 'phone', 'country',
+        'acceptsMarketing', 'smsConsent', 'whatsappConsent',
+    ];
+
+    // set by contactBody() only when a consent attribute is selected; otherwise a mapping may still supply them
+    public const CONSENT_CONTACT_KEYS = ['smsConsent', 'whatsappConsent'];
 
     private const DEVICE_TYPE_EMAIL = 14;
 
@@ -110,6 +130,11 @@ class Customer
      * @var UserIdResolver
      */
     private $userIdResolver;
+
+    /**
+     * @var array<string, true>
+     */
+    private $warnedSystemKeys = [];
 
     /**
      * Customer constructor.
@@ -262,6 +287,9 @@ class Customer
         }
 
         $customerModel->setPwSyncStatus($syncStatus);
+        if ($syncStatus === CronConfig::SYNCED && (int)$customerModel->getData(self::PW_SYNC_ATTEMPTS)) {
+            $customerModel->setData(self::PW_SYNC_ATTEMPTS, 0);
+        }
         if ($ecomCustomerId) {
             $customerModel->setPwCustomerId($ecomCustomerId);
         }
@@ -276,12 +304,12 @@ class Customer
         $contact['email'] = $customer->getEmail();
         $contact['firstName'] = $customer->getFirstname();
         $contact['lastName'] = $customer->getLastname();
+        $storeId = $storeId ?: $this->resolveStoreId($customer);
         $billing = $this->getBillingAddress($customer->getDefaultBilling());
-        $contact['phone'] = $billing ? $billing->getTelephone() : null;
+        $contact['phone'] = $this->getAttributePhone($customer, $storeId) ?? ($billing ? $billing->getTelephone() : null);
         $contact['country'] = $billing ? $billing->getCountryId() : null;
         $contact['acceptsMarketing'] = (int)$this->subscriberFactory->create()->loadBySubscriberEmail($customer->getEmail(), $customer->getWebsiteId())->isSubscribed();
 
-        $storeId = $storeId ?: $this->resolveStoreId($customer);
         $contact['userId'] = $this->getUserId($customer, $storeId, (string)$customer->getEmail());
         $consents = [
             'smsConsent' => $this->customerHelper->getSmsConsentAttribute($storeId),
@@ -293,12 +321,46 @@ class Customer
             }
         }
 
+        $systemKeys = array_change_key_case($contact, CASE_LOWER);
         $fieldValues = $this->getFieldValues($customer);
         foreach ($fieldValues as $key => $value) {
+            if (array_key_exists(strtolower((string)$key), $systemKeys)) {
+                $this->warnMappedSystemKey((string)$key);
+                continue;
+            }
             $contact[$key] = $value;
         }
 
         return $contact;
+    }
+
+    /**
+     * A registration form often keeps the phone on the customer, while the billing address appears only at checkout.
+     */
+    private function getAttributePhone($customer, $storeId): ?string
+    {
+        $code = $this->customerHelper->getPhoneAttribute($storeId);
+        $phone = $code === '' ? '' : trim((string)$customer->getData($code));
+
+        return $phone === '' ? null : $phone;
+    }
+
+    public static function isSystemContactKey(string $key): bool
+    {
+        return in_array(strtolower($key), array_map('strtolower', self::SYSTEM_CONTACT_KEYS), true);
+    }
+
+    // once per key and process, so a cron run over thousands of customers logs it once
+    private function warnMappedSystemKey(string $key): void
+    {
+        $normalized = strtolower($key);
+        if (isset($this->warnedSystemKeys[$normalized])) {
+            return;
+        }
+        $this->warnedSystemKeys[$normalized] = true;
+        $this->logger->warning('MODULE Customer: custom field mapping targets a tag the extension sets itself, mapping ignored', [
+            'tag' => $key,
+        ]);
     }
 
     /**
@@ -429,7 +491,7 @@ class Customer
     {
         $customerModel = $this->getCustomerById($customerId);
         if (!$customerModel->getId()
-            || (int)$customerModel->getData(self::PW_SYNC_STATUS) === CronConfig::REGISTRATION_PENDING) {
+            || in_array((int)$customerModel->getData(self::PW_SYNC_STATUS), CronConfig::REGISTRATION_STATUSES, true)) {
             return;
         }
 
@@ -452,29 +514,106 @@ class Customer
     }
 
     /**
-     * The customer is marked synced only after the event went out, so a failure leaves it for the cron.
+     * A saved customer may have fixed the data Pushwoosh rejected, so the cron tries it again.
+     */
+    public function resetSyncAttempts($customerId): void
+    {
+        $customerModel = $this->getCustomerById($customerId);
+        if (!$customerModel->getId() || !(int)$customerModel->getData(self::PW_SYNC_ATTEMPTS)) {
+            return;
+        }
+
+        $customerModel->setData(self::PW_SYNC_ATTEMPTS, 0);
+        $this->customerResource->saveAttribute($customerModel, self::PW_SYNC_ATTEMPTS);
+    }
+
+    private function countFailedAttempt($customer): void
+    {
+        $customer->setData(self::PW_SYNC_ATTEMPTS, (int)$customer->getData(self::PW_SYNC_ATTEMPTS) + 1);
+        $this->customerResource->saveAttribute($customer, self::PW_SYNC_ATTEMPTS);
+    }
+
+    /**
+     * Moves the sync status only if it still holds $from, so the cron and the queue consumer never both win.
+     */
+    private function swapSyncStatus($customerId, int $from, int $to): bool
+    {
+        $attribute = $this->customerResource->getAttribute(self::PW_SYNC_STATUS);
+
+        return $this->customerResource->getConnection()->update(
+            $attribute->getBackendTable(),
+            ['value' => $to],
+            [
+                'attribute_id = ?' => (int)$attribute->getId(),
+                'entity_id = ?' => (int)$customerId,
+                'value = ?' => $from,
+            ]
+        ) === 1;
+    }
+
+    /**
+     * Sends PW_CustomerRegistered once: a customer already sent by the cron or the consumer is skipped.
+     * A failure puts the registration back to pending, so the cron resends it.
      *
+     * @return string|null email of the sent contact, null when the registration was already taken
      * @throws \Exception
      */
-    public function syncRegisteredCustomer($customer): string
+    public function syncRegisteredCustomer($customer): ?string
     {
-        $storeId = $this->resolveStoreId($customer);
-        $contact = $this->contactBody($customer, $storeId);
-        $userId = $contact['userId'];
-        $email = $contact['email'];
-        $phones = $this->updateCustomerInternal($contact, $storeId);
-        $this->unregisterStalePhone($customer, $phones, $storeId);
-        $this->curl->postEvent(self::EVENT_REGISTERED, $email, $userId, [
-            'customerId' => (string)$customer->getId(),
-            'email' => $email,
-            'firstName' => $customer->getFirstname(),
-            'lastName' => $customer->getLastname(),
-            'storeId' => (int)$storeId,
-            'createdDate' => $customer->getCreatedAt(),
-        ], $storeId);
+        if (!$this->swapSyncStatus($customer->getId(), CronConfig::REGISTRATION_PENDING, CronConfig::REGISTRATION_SENDING)) {
+            return null;
+        }
+
+        try {
+            $storeId = $this->resolveStoreId($customer);
+            $contact = $this->contactBody($customer, $storeId);
+            $userId = $contact['userId'];
+            $email = $contact['email'];
+            $phones = $this->updateCustomerInternal($contact, $storeId);
+            $this->unregisterStalePhone($customer, $phones, $storeId);
+            if ($this->isStaleRegistration($customer)) {
+                $this->logger->info('MODULE Customer: registration too old, PW_CustomerRegistered skipped', [
+                    'customer_id' => $customer->getId(),
+                    'created_at' => $customer->getCreatedAt(),
+                ]);
+            } else {
+                $this->curl->postEvent(self::EVENT_REGISTERED, $email, $userId, [
+                    'customerId' => (string)$customer->getId(),
+                    'email' => $email,
+                    'firstName' => $customer->getFirstname(),
+                    'lastName' => $customer->getLastname(),
+                    'storeId' => (int)$storeId,
+                    'createdDate' => $this->toUtcIso8601($customer->getCreatedAt()),
+                ], $storeId);
+            }
+        } catch (\Throwable $e) {
+            $this->swapSyncStatus($customer->getId(), CronConfig::REGISTRATION_SENDING, CronConfig::REGISTRATION_PENDING);
+            throw $e;
+        }
         $this->saveResult($customer->getId(), CronConfig::SYNCED, $email);
 
         return $email;
+    }
+
+    private function isStaleRegistration($customer): bool
+    {
+        $createdAt = (string)$customer->getCreatedAt();
+
+        return $createdAt !== ''
+            && (new \DateTime($createdAt, new \DateTimeZone('UTC')))->getTimestamp()
+                < time() - self::REGISTRATION_EVENT_MAX_AGE_SECONDS;
+    }
+
+    /**
+     * Magento keeps customer_entity.created_at in UTC without a zone, which Pushwoosh cannot tell apart.
+     */
+    private function toUtcIso8601($date): ?string
+    {
+        if (empty($date)) {
+            return null;
+        }
+
+        return (new \DateTime((string)$date, new \DateTimeZone('UTC')))->format(DATE_ATOM);
     }
 
     /**
@@ -589,28 +728,65 @@ class Customer
         $this->updateCustomers();
         $numberOfCustomers = (int)$this->customerHelper->getNumberOfCustomers();
 
-        // update not synced customers
-        $customers = $this->customerResourceCollectionFactory->create()
+        $notSynced = $this->unsyncedCustomers($numberOfCustomers)
             ->addAttributeToFilter([
-                ['attribute' => self::PW_SYNC_STATUS,'null' => true ],
-                ['attribute' => self::PW_SYNC_STATUS,'neq' => CronConfig::SYNCED ]
-            ])
-            ->addAttributeToSelect('*')
-            ->setPageSize($numberOfCustomers);
+                ['attribute' => self::PW_SYNC_STATUS, 'null' => true],
+                // SENDING stays in: a send that crashed mid-way is recovered here as a plain update
+                ['attribute' => self::PW_SYNC_STATUS, 'nin' => [CronConfig::SYNCED, CronConfig::REGISTRATION_PENDING]],
+            ]);
+        foreach ($notSynced as $customer) {
+            $this->syncWithRetryCount($customer, function ($customer) {
+                $this->updateCustomer($customer);
+            });
+        }
+    }
 
-        foreach ($customers as $customer) {
-            try {
-                if ((int)$customer->getData(self::PW_SYNC_STATUS) === CronConfig::REGISTRATION_PENDING) {
-                    // give the queue consumer a head start, otherwise both send the registration event
-                    if (strtotime((string)$customer->getCreatedAt()) > time() - 600) {
-                        continue;
-                    }
-                    $this->syncRegisteredCustomer($customer);
-                } else {
-                    $this->updateCustomer($customer);
-                }
-            } catch (\Exception $e) {
-                $this->logger->error('MODULE: Customer sync failed', ['customer_id' => $customer->getId(), 'error' => $e->getMessage()]);
+    /**
+     * Sent apart from syncCustomers and more often, since a welcome journey cannot wait for the hourly sync.
+     */
+    public function syncPendingRegistrations(): void
+    {
+        if (!$this->customerHelper->isCustomerSyncingEnabled()) {
+            return;
+        }
+
+        $numberOfCustomers = (int)$this->customerHelper->getNumberOfCustomers();
+        $pendingRegistrations = $this->unsyncedCustomers($numberOfCustomers)
+            ->addAttributeToFilter(self::PW_SYNC_STATUS, ['eq' => CronConfig::REGISTRATION_PENDING])
+            ->addAttributeToFilter('created_at', ['lteq' => gmdate('Y-m-d H:i:s', time() - self::REGISTRATION_GRACE_SECONDS)]);
+        foreach ($pendingRegistrations as $customer) {
+            $this->syncWithRetryCount($customer, function ($customer) {
+                $this->syncRegisteredCustomer($customer);
+            });
+        }
+    }
+
+    /**
+     * Newest first, so a backlog of old customers Pushwoosh keeps rejecting never crowds out fresh ones.
+     */
+    private function unsyncedCustomers(int $pageSize)
+    {
+        return $this->customerResourceCollectionFactory->create()
+            ->addAttributeToSelect('*')
+            ->addAttributeToFilter([
+                ['attribute' => self::PW_SYNC_ATTEMPTS, 'null' => true],
+                ['attribute' => self::PW_SYNC_ATTEMPTS, 'lt' => self::MAX_SYNC_ATTEMPTS],
+            ])
+            ->setOrder('entity_id', 'desc')
+            ->setPageSize($pageSize);
+    }
+
+    /**
+     * An outage is not the customer's fault, so only rejected sends count towards MAX_SYNC_ATTEMPTS.
+     */
+    private function syncWithRetryCount($customer, callable $sync): void
+    {
+        try {
+            $sync($customer);
+        } catch (\Exception $e) {
+            $this->logger->error('MODULE: Customer sync failed', ['customer_id' => $customer->getId(), 'error' => $e->getMessage()]);
+            if (!Curl::isPushwooshUnavailable($e)) {
+                $this->countFailedAttempt($customer);
             }
         }
     }

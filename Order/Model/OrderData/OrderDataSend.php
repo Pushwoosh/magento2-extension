@@ -273,6 +273,10 @@ class OrderDataSend
                 "status" => $order->getStatus(),
                 "customerId" => $pwCustomer
             ];
+            // the quote the order came from, so a journey can match it to that cart's PW_AbandonedCart
+            if ($order->getQuoteId()) {
+                $data["cartId"] = (string)$order->getQuoteId();
+            }
 
             $email = $order->getCustomerEmail();
             if ($order->getStatus() == 'canceled') {

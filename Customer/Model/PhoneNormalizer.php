@@ -52,7 +52,7 @@ class PhoneNormalizer
             return null;
         }
 
-        if (!$util->isPossibleNumber($number)) {
+        if (!$util->isValidNumber($number)) {
             return null;
         }
 
