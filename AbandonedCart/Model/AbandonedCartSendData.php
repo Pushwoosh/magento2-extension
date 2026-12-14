@@ -308,6 +308,7 @@ class AbandonedCartSendData extends AbstractModel
             "discountAmount" => abs((float)$totalsAddress->getDiscountAmount()),
             "currency" => $quote->getQuoteCurrencyCode(),
             "orderId" => $abandonedCart->getEntityId(),
+            "cartId" => (string)$abandonedCart->getEntityId(),
             "customerId" => $this->customerId,
         ];
 

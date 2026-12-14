@@ -1,7 +1,12 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
     <group id="default">
         <job name="pw_customer_sync_cron_job" instance="Pushwoosh\Customer\Cron\CustomerSync" method="execute">
+            <schedule>10 * * * *</schedule>
             <config_path>crontab/default/jobs/pw_customer_sync_cron_job/schedule/cron_expr</config_path>
+        </job>
+        <job name="pw_customer_registration_cron_job" instance="Pushwoosh\Customer\Cron\CustomerRegistrationSync" method="execute">
+            <schedule>*/5 * * * *</schedule>
+            <config_path>crontab/default/jobs/pw_customer_registration_cron_job/schedule/cron_expr</config_path>
         </job>
     </group>
 </config>

@@ -16,6 +16,7 @@ class Data extends AbstractHelper
     const PUSHWOOSH_CUSTOMER_WHATSAPP_CONSENT_ATTRIBUTE = "pushwoosh/customer/whatsapp_consent_attribute";
     const PUSHWOOSH_CUSTOMER_REQUIRE_SMS_CONSENT = "pushwoosh/customer/require_sms_consent";
     const PUSHWOOSH_CUSTOMER_REQUIRE_WHATSAPP_CONSENT = "pushwoosh/customer/require_whatsapp_consent";
+    const PUSHWOOSH_CUSTOMER_PHONE_ATTRIBUTE = "pushwoosh/customer/phone_attribute";
 
     /**
      * @var \Magento\Framework\App\Config\ConfigResource\ConfigInterface
@@ -96,6 +97,15 @@ class Data extends AbstractHelper
     {
         return (string)$this->scopeConfig->getValue(
             self::PUSHWOOSH_CUSTOMER_SMS_CONSENT_ATTRIBUTE,
+            ScopeInterface::SCOPE_STORES,
+            $scopeCode
+        );
+    }
+
+    public function getPhoneAttribute($scopeCode = null): string
+    {
+        return (string)$this->scopeConfig->getValue(
+            self::PUSHWOOSH_CUSTOMER_PHONE_ATTRIBUTE,
             ScopeInterface::SCOPE_STORES,
             $scopeCode
         );

@@ -68,11 +68,33 @@ bin/magento setup:di:compile
 bin/magento cache:clean
 ```
 
+### Queue consumers
+Customer saves are sent to Pushwoosh by the `pushwoosh.*` MySQL queue consumers, so they must run:
+`cron_consumers_runner` in `app/etc/env.php`, or on Adobe Commerce Cloud (consumers are off there by default)
+```
+stage:
+  deploy:
+    CRON_CONSUMERS_RUNNER:
+      cron_run: true
+      max_messages: 1000
+      consumers:
+        - pushwoosh.customer.registered
+        - pushwoosh.customer.sync
+        - pushwoosh.subscriber.sync
+        - pushwoosh.order.sync
+```
+in `.magento.env.yaml`. If the shop already lists its consumers there (or in `cron_consumers_runner.consumers` of
+`env.php`), add these four to that list; `consumers: []` means every consumer in the shop, so use it only where the
+list is empty already. Without consumers new registrations still go out via `pw_customer_registration_cron_job`
+(every 5 minutes), and the admin shows a notice once queued messages wait longer than 15 minutes.
+A registration older than 24 hours is synced as a contact only, without `PW_CustomerRegistered`.
+
 <!-- Write description here -->
 
 ## System Requirements
-* PHP 8+
-* Magento 2.3/2.4
-* Elastic Search 7
-* RabbitMQ
-<!-- mention all the system requirements -->
+* PHP 8.0–8.4
+* Magento 2.4.4 or later (the first 2.4 release on PHP 8; Magento 2.3 runs on PHP 7 only)
+* Magento cron running (`bin/magento cron:run`)
+* Magento's MySQL message queue (`Magento_MysqlMq`, on by default) with the `pushwoosh.*` consumers running, see
+  [Queue consumers](#queue-consumers); the extension's queues use `connection="db"`, RabbitMQ is not needed
+* `giggsey/libphonenumber-for-php`, installed by Composer with the extension

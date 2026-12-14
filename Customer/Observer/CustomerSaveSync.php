@@ -12,8 +12,8 @@ use Pushwoosh\Customer\Model\Customer;
 use Pushwoosh\Customer\Model\Queue\CustomerSyncConsumer;
 
 /**
- * customer_save_after_data_object comes from CustomerRepository::save, so it covers storefront,
- * REST/GraphQL (mobile app) and admin; no previous data object means the customer was just created.
+ * Profile updates made through CustomerRepository::save (storefront, REST/GraphQL, admin).
+ * A new customer is queued by CustomerRegisteredSync, which also sees direct ResourceModel saves.
  */
 class CustomerSaveSync implements ObserverInterface
 {
@@ -56,14 +56,13 @@ class CustomerSaveSync implements ObserverInterface
             return;
         }
 
-        $isNew = !$observer->getEvent()->getData('orig_customer_data_object');
-        $topic = $isNew ? CustomerSyncConsumer::TOPIC_REGISTERED : CustomerSyncConsumer::TOPIC_CUSTOMER;
+        if (!$observer->getEvent()->getData('orig_customer_data_object')) {
+            return;
+        }
 
         try {
-            if ($isNew) {
-                $this->customer->markRegistrationPending($customer->getId());
-            }
-            $this->publisher->publish($topic, (string)$customer->getId());
+            $this->customer->resetSyncAttempts($customer->getId());
+            $this->publisher->publish(CustomerSyncConsumer::TOPIC_CUSTOMER, (string)$customer->getId());
         } catch (\Throwable $e) {
             $this->logger->error('MODULE Customer: cannot queue customer sync', ['customer_id' => $customer->getId(), 'error' => $e->getMessage()]);
         }

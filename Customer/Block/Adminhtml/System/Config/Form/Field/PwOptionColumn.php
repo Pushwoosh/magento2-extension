@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Pushwoosh\Customer\Block\Adminhtml\System\Config\Form\Field;
 
 use Magento\Framework\View\Element\Html\Select;
+use Pushwoosh\Customer\Model\Customer;
 
 class PwOptionColumn extends Select
 {
@@ -48,7 +49,15 @@ class PwOptionColumn extends Select
                 return [];
             
             foreach ($tags['tags'] as $tag){
-                $fields[]=['label' => $tag['name'], 'value'=> $tag['name']];
+                // kept selectable, so a saved row still shows its tag instead of silently switching to another
+                $name = (string)$tag['name'];
+                $label = $name;
+                if (in_array(strtolower($name), array_map('strtolower', Customer::CONSENT_CONTACT_KEYS), true)) {
+                    $label = __('%1 (ignored while a consent attribute is selected)', $name);
+                } elseif (Customer::isSystemContactKey($name)) {
+                    $label = __('%1 (set by the extension, mapping ignored)', $name);
+                }
+                $fields[]=['label' => $label, 'value'=> $tag['name']];
             }
         }
 
