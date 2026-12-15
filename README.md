@@ -68,6 +68,12 @@ bin/magento setup:di:compile
 bin/magento cache:clean
 ```
 
+### Country and City
+Contacts are registered from the Magento server, so the extension switches off Pushwoosh's IP-based location
+(`No-Auto-Tags`) and sends the `Country` and `City` tags itself: the country and city of the default billing
+address, or only the store's default country (Stores → Configuration → General → Country Options) when there is
+no address. Before 1.0.11 every contact got the location of the server's IP.
+
 ### Queue consumers
 Customer saves are sent to Pushwoosh by the `pushwoosh.*` MySQL queue consumers, so they must run:
 `cron_consumers_runner` in `app/etc/env.php`, or on Adobe Commerce Cloud (consumers are off there by default)
