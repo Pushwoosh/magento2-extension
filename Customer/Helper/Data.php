@@ -102,6 +102,11 @@ class Data extends AbstractHelper
         );
     }
 
+    public function getDefaultCountry($scopeCode = null): string
+    {
+        return (string)$this->scopeConfig->getValue('general/country/default', ScopeInterface::SCOPE_STORES, $scopeCode);
+    }
+
     public function getPhoneAttribute($scopeCode = null): string
     {
         return (string)$this->scopeConfig->getValue(

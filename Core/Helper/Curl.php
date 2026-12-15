@@ -146,7 +146,8 @@ class Curl extends AbstractHelper
         $appCode = $this->pushwooshHelper->getAppCode($storeId);
 
         $url = $apiUrl . '/json/1.3/registerDevice';
-        $headers = $this->getHeaders($apiKey);
+        // the request comes from the Magento server, so GeoIP would give every contact the server's country and city
+        $headers = $this->getHeaders($apiKey) + ['No-Auto-Tags' => 'true'];
 
         $request = [];
         $request['application'] = $appCode;

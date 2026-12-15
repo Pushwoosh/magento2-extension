@@ -41,7 +41,7 @@ class Customer
 
     // contactBody() fills these itself; a custom field mapped onto one would silently replace it
     public const SYSTEM_CONTACT_KEYS = [
-        'email', 'userId', 'firstName', 'lastName', 'phone', 'country',
+        'email', 'userId', 'firstName', 'lastName', 'phone', 'country', 'city',
         'acceptsMarketing', 'smsConsent', 'whatsappConsent',
     ];
 
@@ -308,6 +308,7 @@ class Customer
         $billing = $this->getBillingAddress($customer->getDefaultBilling());
         $contact['phone'] = $this->getAttributePhone($customer, $storeId) ?? ($billing ? $billing->getTelephone() : null);
         $contact['country'] = $billing ? $billing->getCountryId() : null;
+        $contact['city'] = $billing ? $billing->getCity() : null;
         $contact['acceptsMarketing'] = (int)$this->subscriberFactory->create()->loadBySubscriberEmail($customer->getEmail(), $customer->getWebsiteId())->isSubscribed();
 
         $contact['userId'] = $this->getUserId($customer, $storeId, (string)$customer->getEmail());
@@ -457,6 +458,7 @@ class Customer
             'lastName' => $billingAddress->getLastname(),
             'phone' => $billingAddress->getTelephone(),
             'country' => $billingAddress->getCountryId(),
+            'city' => $billingAddress->getCity(),
             'fieldValues' => [],
         ], $storeId);
     }
@@ -617,6 +619,25 @@ class Customer
     }
 
     /**
+     * Country and City in the form device-api writes from GeoIP ("ae", "ae, dubai"), which the requests skip.
+     */
+    private function locationTags(?string $country, ?string $city, $storeId): array
+    {
+        $country = strtolower(trim((string)($country ?: $this->customerHelper->getDefaultCountry($storeId))));
+        if ($country === '') {
+            return [];
+        }
+
+        $tags = ['Country' => $country];
+        $city = trim((string)$city);
+        if ($city !== '') {
+            $tags['City'] = $country . ', ' . mb_strtolower($city);
+        }
+
+        return $tags;
+    }
+
+    /**
      * @return array<int, string|null> phone registered per device type, null where the channel got none
      * @throws \Exception
      */
@@ -633,7 +654,9 @@ class Customer
         unset($contactData['email'], $contactData['userId']);
         $rawPhone = $contactData['phone'] ?? null;
         $country = $contactData['country'] ?? null;
-        unset($contactData['phone'], $contactData['country']);
+        $city = $contactData['city'] ?? null;
+        unset($contactData['phone'], $contactData['country'], $contactData['city']);
+        $contactData = array_merge($contactData, $this->locationTags($country, $city, $storeId));
 
         $phone = $this->phoneNormalizer->toE164($rawPhone, $country, $storeId);
         if (!empty($rawPhone) && $phone === null) {
