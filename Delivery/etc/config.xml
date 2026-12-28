@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <pushwoosh>
+            <delivery>
+                <enabled>0</enabled>
+                <tag_name>subscriptions</tag_name>
+                <send_events>1</send_events>
+                <resync_batch>2000</resync_batch>
+            </delivery>
+        </pushwoosh>
+    </default>
+</config>

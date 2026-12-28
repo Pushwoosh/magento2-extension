@@ -39,6 +39,21 @@
                     <comment><![CDATA[Customer attribute sent as the Pushwoosh UserID. Its value must be unique per customer: customers sharing a value merge into one Pushwoosh user. Only text attributes that shoppers cannot edit themselves are listed; an empty value is sent as the email. After changing it, resend customers with Customers → All Customers → Actions → Sync to Pushwoosh.]]></comment>
                 </field>
             </group>
+            <group id="attribution" translate="label" type="text" sortOrder="15" showInDefault="1" showInStore="1">
+                <label>Attribution (UTM and click ID)</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInStore="1">
+                    <label>Send Attribution with Orders and Carts</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[The storefront keeps the last utm_source, utm_medium, utm_campaign, utm_content, utm_term and gclid / fbclid / ttclid of a visit in the first-party cookie pw_attribution. Placed orders and carts store them, and the order and cart events send them as utm_*, click_id and click_id_type.]]></comment>
+                </field>
+                <field id="cookie_lifetime" translate="label" type="text" sortOrder="20" showInDefault="1" showInStore="1">
+                    <label>Attribution Cookie Lifetime, Days</label>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+            </group>
         </section>
     </system>
 </config>

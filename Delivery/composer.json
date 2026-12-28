@@ -1,0 +1,26 @@
+{
+    "name": "pushwoosh/delivery",
+    "description": "Pushwoosh Delivery: recurring deliveries from a custom table as an object tag and events",
+    "type": "magento2-module",
+    "license": [
+        "OSL-3.0",
+        "AFL-3.0"
+    ],
+    "config": {
+        "sort-packages": true
+    },
+    "version": "1.0.12",
+    "require": {
+        "php": "~8.0||~8.1||~8.2||~8.3||~8.4",
+        "pushwoosh/core": "1.0.*",
+        "pushwoosh/customer": "1.0.*"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Pushwoosh\\Delivery\\": ""
+        }
+    }
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="pushwoosh">
+            <group id="delivery" translate="label" type="text" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Recurring Deliveries</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Send Deliveries</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[Sends the active rows of the pushwoosh_customer_delivery table as an object tag of the customer, and fills the pw_user_id attribute with the ACW customer ID of the first active row. Choose "Pushwoosh UserID (pw_user_id)" in General → UserID to send it as the UserID.]]></comment>
+                </field>
+                <field id="tag_name" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Object Tag Name</label>
+                    <comment><![CDATA[Pushwoosh creates it on the first value if the account allows tag auto-creation and object tags, see README.]]></comment>
+                    <validate>required-entry</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+                <field id="send_events" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Send Delivery Events</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[PW_SubscriptionStarted, PW_SubscriptionCanceled and PW_DeliveryDateChanged on every change of the table, sent every minute by the cron pw_delivery_changes_cron_job.]]></comment>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+                <field id="resync_batch" translate="label comment" type="text" sortOrder="40" showInDefault="1">
+                    <label>Customers Resent per Hour</label>
+                    <comment><![CDATA[The hourly cron resends this many customers of the table in turn, so a missed change is fixed within one full round.]]></comment>
+                    <validate>required-entry validate-number validate-greater-than-zero validate-integer</validate>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

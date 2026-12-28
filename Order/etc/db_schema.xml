@@ -6,6 +6,24 @@
         <column xsi:type="varchar" name="pw_sent_status" length="32" nullable="true" comment="Pushwoosh Last Sent Order Status"/>
         <column xsi:type="smallint" name="pw_sync_attempts" unsigned="true" nullable="false" default="0" comment="Pushwoosh Failed Sync Attempts"/>
         <column xsi:type="timestamp" name="pw_sync_updated_at" on_update="false" nullable="true" comment="Pushwoosh Sync State Changed At"/>
+        <column xsi:type="varchar" name="pw_utm_source" length="255" nullable="true" comment="Pushwoosh Attribution UTM Source"/>
+        <column xsi:type="varchar" name="pw_utm_medium" length="255" nullable="true" comment="Pushwoosh Attribution UTM Medium"/>
+        <column xsi:type="varchar" name="pw_utm_campaign" length="255" nullable="true" comment="Pushwoosh Attribution UTM Campaign"/>
+        <column xsi:type="varchar" name="pw_utm_content" length="255" nullable="true" comment="Pushwoosh Attribution UTM Content"/>
+        <column xsi:type="varchar" name="pw_utm_term" length="255" nullable="true" comment="Pushwoosh Attribution UTM Term"/>
+        <column xsi:type="varchar" name="pw_click_id" length="512" nullable="true" comment="Pushwoosh Attribution Click ID"/>
+        <column xsi:type="varchar" name="pw_click_id_type" length="255" nullable="true" comment="Pushwoosh Attribution Click ID Type"/>
+        <column xsi:type="varchar" name="pw_landing" length="255" nullable="true" comment="Pushwoosh Attribution Landing Path"/>
+    </table>
+    <table name="quote" resource="checkout">
+        <column xsi:type="varchar" name="pw_utm_source" length="255" nullable="true" comment="Pushwoosh Attribution UTM Source"/>
+        <column xsi:type="varchar" name="pw_utm_medium" length="255" nullable="true" comment="Pushwoosh Attribution UTM Medium"/>
+        <column xsi:type="varchar" name="pw_utm_campaign" length="255" nullable="true" comment="Pushwoosh Attribution UTM Campaign"/>
+        <column xsi:type="varchar" name="pw_utm_content" length="255" nullable="true" comment="Pushwoosh Attribution UTM Content"/>
+        <column xsi:type="varchar" name="pw_utm_term" length="255" nullable="true" comment="Pushwoosh Attribution UTM Term"/>
+        <column xsi:type="varchar" name="pw_click_id" length="512" nullable="true" comment="Pushwoosh Attribution Click ID"/>
+        <column xsi:type="varchar" name="pw_click_id_type" length="255" nullable="true" comment="Pushwoosh Attribution Click ID Type"/>
+        <column xsi:type="varchar" name="pw_landing" length="255" nullable="true" comment="Pushwoosh Attribution Landing Path"/>
     </table>
     <table name="sales_order_grid" resource="sales" engine="innodb" comment="Sales Flat Order Grid">
         <column xsi:type="int" name="pw_order_sync_status" nullable="false" default="0" comment="Pushwoosh Sync Status"/>

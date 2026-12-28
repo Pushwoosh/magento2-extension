@@ -1,0 +1,86 @@
+<?php
+/**
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ * @var \Pushwoosh\Web\ViewModel\Attribution $viewModel
+ */
+$viewModel = $block->getData('view_model');
+if (!$viewModel || !$viewModel->isEnabled()) {
+    return;
+}
+
+$maxLength = (int)$viewModel->getMaxLength();
+$maxClickIdLength = (int)$viewModel->getMaxClickIdLength();
+$cookieName = $block->escapeJs($viewModel->getCookieName());
+$maxAge = (int)$viewModel->getCookieMaxAge();
+// Runs in the browser: pages come from the full-page cache or Varnish, where server code never sees the URL.
+$script = <<<JS
+(function () {
+    'use strict';
+
+    var maxLength = {$maxLength};
+    var maxClickIdLength = {$maxClickIdLength};
+    var clickIds = {gclid: 'google', fbclid: 'meta', ttclid: 'tiktok'};
+    var params = new URLSearchParams(window.location.search);
+    var data = {};
+
+    function strip(value) {
+        return String(value).replace(/[\\u0000-\\u001F\\u007F\\uD800-\\uDFFF]/g, '').trim();
+    }
+
+    function clean(value) {
+        return strip(value).slice(0, maxLength);
+    }
+
+    function encode() {
+        return encodeURIComponent(JSON.stringify(data));
+    }
+
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (key) {
+        var value = clean(params.get(key) || '');
+        if (value) {
+            data[key] = value;
+        }
+    });
+    // a click ID is kept whole or not at all: a cut one matches no click
+    Object.keys(clickIds).some(function (key) {
+        var value = strip(params.get(key) || '');
+        if (value.length > maxClickIdLength) {
+            value = '';
+        }
+        if (value) {
+            data.click_id = value;
+            data.click_id_type = clickIds[key];
+        }
+        return !!value;
+    });
+
+    // last touch: a tagged visit replaces the cookie whole, an untagged one leaves it alone
+    if (!Object.keys(data).length) {
+        return;
+    }
+    data.landing = clean(window.location.pathname);
+    data.ts = Math.floor(Date.now() / 1000);
+
+    // non-Latin text grows up to 9x when encoded: shorten the longest UTM or landing until the cookie fits 4 KB
+    var value = encode();
+    while (value.length > 3800) {
+        var longest = Object.keys(data).filter(function (key) {
+            return (key.indexOf('utm_') === 0 || key === 'landing') && data[key] !== '';
+        }).sort(function (a, b) {
+            return encodeURIComponent(data[b]).length - encodeURIComponent(data[a]).length;
+        })[0];
+        if (!longest) {
+            delete data.click_id;
+            delete data.click_id_type;
+        } else {
+            data[longest] = data[longest].slice(0, Math.floor(data[longest].length * 3 / 4));
+        }
+        value = encode();
+    }
+    document.cookie = '{$cookieName}=' + value + '; max-age={$maxAge}; path=/; SameSite=Lax'
+        + (window.location.protocol === 'https:' ? '; Secure' : '');
+})();
+JS;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', ['type' => 'text/javascript'], $script, false) ?>

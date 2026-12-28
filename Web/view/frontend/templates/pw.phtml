@@ -4,6 +4,7 @@ use Pushwoosh\Web\Block\PushwooshWeb;
 
 /**
  * @var PushwooshWeb $block
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
  */
 $helper = $block->getHelper();
 if (!$helper->isEnabled()){
@@ -11,38 +12,43 @@ if (!$helper->isEnabled()){
 }
 $safariWebsitePushId = $helper->getSafariWebsitePushId();
 // Path only: mage/url resolves a relative route against the current page, which 404s under /customer/account/.
-$customerEmailPath = (string)parse_url($block->getUrl('pushwoosh_web/customeremail/index'), PHP_URL_PATH);
-?>
+$customerEmailPath = $block->escapeJs((string)parse_url($block->getUrl('pushwoosh_web/customeremail/index'), PHP_URL_PATH));
 
-<script type="text/javascript" src="https://cdn.pushwoosh.com/webpush/v3/pushwoosh-web-notifications.js" async></script>
-<script type="text/javascript">
+$optionalConfig = '';
+if ($helper->getApiToken() !== '') {
+    $optionalConfig .= '        apiToken: "' . $block->escapeHtml($helper->getApiToken()) . "\",\n";
+}
+if ($safariWebsitePushId !== '') {
+    $optionalConfig .= '        safariWebsitePushID: "' . $block->escapeJs($safariWebsitePushId) . "\",\n";
+}
+$applicationCode = $block->escapeJs((string)$helper->getApplicationCode());
+$notificationTitle = $block->escapeJs($helper->getDefaultNotificationTitle());
+$notificationImage = $block->escapeJs($helper->getDefaultNotificationImage());
+
+// Heredocs: Magento's HTML minifier joins lines outside <script> tags but leaves heredocs alone.
+$initScript = <<<PWINIT
     var Pushwoosh = Pushwoosh || [];
     var pushwooshConfig = {
         logLevel: 'info',
-        applicationCode: "<?= $block->escapeJs((string)$helper->getApplicationCode()) ?>",
-<?php if ($helper->getApiToken() !== ''): ?>
-        apiToken: "<?= $block->escapeHtml($helper->getApiToken()) ?>",
-<?php endif; ?>
-<?php if ($safariWebsitePushId !== ''): ?>
-        safariWebsitePushID: "<?= $block->escapeJs($safariWebsitePushId) ?>",
-<?php endif; ?>
-        defaultNotificationTitle: "<?= $block->escapeJs($helper->getDefaultNotificationTitle()) ?>",
-        defaultNotificationImage: "<?= $block->escapeJs($helper->getDefaultNotificationImage()) ?>",
+        applicationCode: "{$applicationCode}",
+{$optionalConfig}        defaultNotificationTitle: "{$notificationTitle}",
+        defaultNotificationImage: "{$notificationImage}",
         scope: '/',
         serviceWorkerUrl: '/pushwoosh_web/serviceworker/index',
-    }
+    };
 
     Pushwoosh.push(['init', pushwooshConfig]);
-</script>
-<script type="text/javascript">
+PWINIT;
+
+$userScript = <<<PWUSER
     require([
         'jquery'
-    ], function ($) {
+    ], function (\$) {
         'use strict';
 
         // POST: neither Varnish, the built-in page cache nor a CDN caches it, whatever their rules say.
-        $.ajax({
-            url: "<?= $block->escapeJs($customerEmailPath) ?>",
+        \$.ajax({
+            url: "{$customerEmailPath}",
             type: 'POST',
             dataType: 'json',
             cache: false
@@ -78,4 +84,9 @@ $customerEmailPath = (string)parse_url($block->getUrl('pushwoosh_web/customerema
             }]);
         });
     });
-</script>
+PWUSER;
+?>
+
+<script type="text/javascript" src="https://cdn.pushwoosh.com/webpush/v3/pushwoosh-web-notifications.js" async></script>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', ['type' => 'text/javascript'], $initScript, false) ?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', ['type' => 'text/javascript'], $userScript, false) ?>

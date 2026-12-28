@@ -1,17 +1,21 @@
 <?php
 /**
  * @var \Pushwoosh\Web\Block\ProductView $block
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
  */
 $product = $block->getProductView();
 if ($product === null) {
     return;
 }
-?>
-<script type="text/javascript">
+$productJson = json_encode($product, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
+// a heredoc, so Magento's HTML minifier leaves the script's lines alone
+$script = <<<PWPRODUCT
     var Pushwoosh = Pushwoosh || [];
     Pushwoosh.push(function () {
         if (typeof Pushwoosh.trackProductView === 'function') {
-            Pushwoosh.trackProductView(<?= /* @noEscape */ json_encode($product, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>);
+            Pushwoosh.trackProductView({$productJson});
         }
     });
-</script>
+PWPRODUCT;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', ['type' => 'text/javascript'], $script, false) ?>

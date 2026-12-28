@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="pushwoosh_delivery">
+        <job name="pw_delivery_changes_cron_job" instance="Pushwoosh\Delivery\Cron\SendDeliveryChanges" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="pw_delivery_resync_cron_job" instance="Pushwoosh\Delivery\Cron\ResyncDeliveries" method="execute">
+            <schedule>20 * * * *</schedule>
+        </job>
+    </group>
+</config>

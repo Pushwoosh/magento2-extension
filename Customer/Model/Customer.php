@@ -481,6 +481,7 @@ class Customer
         }
         $email = $contact['email'];
         $this->unregisterStalePhone($customer, $phones, $storeId);
+        $this->registerAppDevice($customer, (string)$contact['userId'], $storeId);
         $this->saveResult($customer->getId(), CronConfig::SYNCED, $email);
 
         return $email;
@@ -573,6 +574,7 @@ class Customer
             $email = $contact['email'];
             $phones = $this->updateCustomerInternal($contact, $storeId);
             $this->unregisterStalePhone($customer, $phones, $storeId);
+            $this->registerAppDevice($customer, (string)$userId, $storeId);
             if ($this->isStaleRegistration($customer)) {
                 $this->logger->info('MODULE Customer: registration too old, PW_CustomerRegistered skipped', [
                     'customer_id' => $customer->getId(),
@@ -689,6 +691,43 @@ class Customer
         }
 
         return $phones;
+    }
+
+    // The app and website devices join the customer's profile; a failure leaves the contact sync done.
+    private function registerAppDevice($customer, string $userId, $storeId): void
+    {
+        if ($userId === '') {
+            return;
+        }
+
+        $codes = [$this->customerHelper->getHwidAttribute($storeId), $this->customerHelper->getWebHwidAttribute($storeId)];
+        $hwids = [];
+        foreach (array_unique(array_filter($codes)) as $code) {
+            $hwid = trim((string)$customer->getData($code));
+            if ($hwid !== '') {
+                $hwids[$hwid] = true;
+            }
+        }
+
+        foreach (array_keys($hwids) as $hwid) {
+            $this->registerUser($customer, (string)$hwid, $userId, $storeId);
+        }
+    }
+
+    private function registerUser($customer, string $hwid, string $userId, $storeId): void
+    {
+        try {
+            $this->curl->registerUser($hwid, $userId, $storeId);
+        } catch (\Throwable $e) {
+            // Curl has logged a request error itself
+            if (!$e instanceof \GuzzleHttp\Exception\GuzzleException) {
+                $this->logger->error('MODULE: Customer app device link failed', [
+                    'customer_id' => $customer->getId(),
+                    'store_id' => $storeId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     /**

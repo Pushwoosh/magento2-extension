@@ -17,6 +17,8 @@ class Data extends AbstractHelper
     const PUSHWOOSH_CUSTOMER_REQUIRE_SMS_CONSENT = "pushwoosh/customer/require_sms_consent";
     const PUSHWOOSH_CUSTOMER_REQUIRE_WHATSAPP_CONSENT = "pushwoosh/customer/require_whatsapp_consent";
     const PUSHWOOSH_CUSTOMER_PHONE_ATTRIBUTE = "pushwoosh/customer/phone_attribute";
+    const PUSHWOOSH_CUSTOMER_HWID_ATTRIBUTE = "pushwoosh/customer/hwid_attribute";
+    const PUSHWOOSH_CUSTOMER_WEB_HWID_ATTRIBUTE = "pushwoosh/customer/web_hwid_attribute";
 
     /**
      * @var \Magento\Framework\App\Config\ConfigResource\ConfigInterface
@@ -111,6 +113,24 @@ class Data extends AbstractHelper
     {
         return (string)$this->scopeConfig->getValue(
             self::PUSHWOOSH_CUSTOMER_PHONE_ATTRIBUTE,
+            ScopeInterface::SCOPE_STORES,
+            $scopeCode
+        );
+    }
+
+    public function getHwidAttribute($scopeCode = null): string
+    {
+        return (string)$this->scopeConfig->getValue(
+            self::PUSHWOOSH_CUSTOMER_HWID_ATTRIBUTE,
+            ScopeInterface::SCOPE_STORES,
+            $scopeCode
+        );
+    }
+
+    public function getWebHwidAttribute($scopeCode = null): string
+    {
+        return (string)$this->scopeConfig->getValue(
+            self::PUSHWOOSH_CUSTOMER_WEB_HWID_ATTRIBUTE,
             ScopeInterface::SCOPE_STORES,
             $scopeCode
         );

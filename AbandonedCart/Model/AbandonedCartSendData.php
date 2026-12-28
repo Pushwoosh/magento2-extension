@@ -32,6 +32,7 @@ use Magento\Store\Model\App\Emulation as AppEmulation;
 use Magento\Store\Model\StoreManagerInterface;
 use Pushwoosh\Core\Logger\Logger;
 use Pushwoosh\Customer\Model\Customer;
+use Pushwoosh\Core\Model\Attribution;
 
 class AbandonedCartSendData extends AbstractModel
 {
@@ -114,6 +115,11 @@ class AbandonedCartSendData extends AbstractModel
     protected $customer;
 
     /**
+     * @var Attribution
+     */
+    private $attribution;
+
+    /**
      * @var UrlInterface
      */
     protected $urlBuilder;
@@ -146,6 +152,7 @@ class AbandonedCartSendData extends AbstractModel
      * @param CartRepositoryInterface $quoteRepository
      * @param UrlInterface $urlBuilder
      * @param Customer $customer
+     * @param Attribution $attribution
      */
     public function __construct(
         CustomerRepositoryInterface $customerRepository,
@@ -170,7 +177,8 @@ class AbandonedCartSendData extends AbstractModel
         TimezoneInterface $dateTime,
         CartRepositoryInterface $quoteRepository,
         UrlInterface $urlBuilder,
-        Customer $customer
+        Customer $customer,
+        Attribution $attribution
     )
     {
         $this->urlBuilder = $urlBuilder;
@@ -196,6 +204,7 @@ class AbandonedCartSendData extends AbstractModel
         $this->dateTime = $dateTime;
         $this->quoteRepository = $quoteRepository;
         $this->customer = $customer;
+        $this->attribution = $attribution;
     }
 
     /**
@@ -311,6 +320,9 @@ class AbandonedCartSendData extends AbstractModel
             "cartId" => (string)$abandonedCart->getEntityId(),
             "customerId" => $this->customerId,
         ];
+        if ($this->attribution->isEnabled($abandonedCart->getStoreId())) {
+            $abandonedCartData += $this->attribution->toEventData($quote);
+        }
 
         try {
             $email = $this->customerId;
