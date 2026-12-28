@@ -12,6 +12,8 @@
                 <cron_month>*</cron_month>
                 <cron_weekday>*</cron_weekday>
                 <order_sync_real_time>1</order_sync_real_time>
+                <hwid_column>hwid</hwid_column>
+                <source_column>source</source_column>
             </order_sync>
         </pushwoosh>
     </default>

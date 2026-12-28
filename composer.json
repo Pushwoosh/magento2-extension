@@ -2,7 +2,7 @@
     "name": "pushwoosh/magento2-integration",
     "description": "Pushwoosh extension for Magento 2.3 and 2.4",
     "type": "magento2-component",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "license": "OSL-3.0",
     "require": {
         "php": "~8.0||~8.1||~8.2||~8.3||~8.4",
@@ -13,7 +13,8 @@
         "pushwoosh/customer": "self.version",
         "pushwoosh/abandonedcart": "self.version",
         "pushwoosh/order": "self.version",
-        "pushwoosh/web": "self.version"
+        "pushwoosh/web": "self.version",
+        "pushwoosh/delivery": "self.version"
     },
     "autoload": {
         "files": [
@@ -21,14 +22,16 @@
             "Customer/registration.php",
             "AbandonedCart/registration.php",
             "Order/registration.php",
-            "Web/registration.php"
+            "Web/registration.php",
+            "Delivery/registration.php"
         ],
         "psr-4": {
             "Pushwoosh\\Core\\": "Core",
             "Pushwoosh\\Customer\\": "Customer",
             "Pushwoosh\\AbandonedCart\\": "AbandonedCart",
             "Pushwoosh\\Order\\": "Order",
-            "Pushwoosh\\Web\\": "Web"
+            "Pushwoosh\\Web\\": "Web",
+            "Pushwoosh\\Delivery\\": "Delivery"
         }
     },
     "minimum-stability": "dev",

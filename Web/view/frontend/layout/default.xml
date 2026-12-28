@@ -5,6 +5,11 @@
     <body>
         <referenceBlock name="head.additional">
             <block class="Pushwoosh\Web\Block\PushwooshWeb" name="pushwoosh_web" template="Pushwoosh_Web::pw.phtml"/>
+            <block class="Magento\Framework\View\Element\Template" name="pushwoosh_attribution" template="Pushwoosh_Web::attribution.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Pushwoosh\Web\ViewModel\Attribution</argument>
+                </arguments>
+            </block>
         </referenceBlock>
     </body>
 </page>

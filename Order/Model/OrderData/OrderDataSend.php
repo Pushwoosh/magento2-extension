@@ -26,6 +26,7 @@ use Magento\Store\Model\StoreManagerInterface as StoreManagerInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Pushwoosh\Customer\Model\Customer;
 use Pushwoosh\Order\Model\OrderSyncState;
+use Pushwoosh\Core\Model\Attribution;
 
 class OrderDataSend
 {
@@ -130,6 +131,11 @@ class OrderDataSend
     private $syncState;
 
     /**
+     * @var Attribution
+     */
+    private $attribution;
+
+    /**
      * OrderDataSend constructor.
      * @param ProductRepositoryInterfaceFactory $productRepositoryFactory
      * @param ImageFactory $imageHelperFactory
@@ -151,6 +157,7 @@ class OrderDataSend
      * @param Customer $customer
      * @param TimezoneInterface $dateTime
      * @param OrderSyncState $syncState
+     * @param Attribution $attribution
      */
     public function __construct(
         ProductRepositoryInterfaceFactory $productRepositoryFactory,
@@ -172,7 +179,8 @@ class OrderDataSend
         CartRepositoryInterface $quoteRepository,
         Customer $customer,
         TimezoneInterface $dateTime,
-        OrderSyncState $syncState
+        OrderSyncState $syncState,
+        Attribution $attribution
     ) {
         $this->_productRepositoryFactory = $productRepositoryFactory;
         $this->imageHelperFactory = $imageHelperFactory;
@@ -194,6 +202,7 @@ class OrderDataSend
         $this->customer =  $customer;
         $this->dateTime = $dateTime;
         $this->syncState = $syncState;
+        $this->attribution = $attribution;
     }
 
     /**
@@ -258,7 +267,7 @@ class OrderDataSend
 
             $data = [
                 "orderId" => $order->getId(),
-                "source" => 1,
+                "source" => $this->orderValue($order, $this->pushwooshOrderHelper->getSourceColumn($order->getStoreId())) ?: '1',
                 "email" => $order->getCustomerEmail(),
                 "items" => $items,
                 "createdDate" => $this->dateTime->date(strtotime($order->getCreatedAt()),NULL,$timezone)->format('Y-m-d\TH:i:sP'),
@@ -277,6 +286,9 @@ class OrderDataSend
             if ($order->getQuoteId()) {
                 $data["cartId"] = (string)$order->getQuoteId();
             }
+            if ($this->attribution->isEnabled($order->getStoreId())) {
+                $data += $this->attribution->toEventData($order);
+            }
 
             $email = $order->getCustomerEmail();
             if ($order->getStatus() == 'canceled') {
@@ -287,7 +299,9 @@ class OrderDataSend
                 $event = "PW_OrderUpdated";
             }
             $userId = $this->customer->getUserId($mageCustomer, $order->getStoreId(), (string)$email);
-            $return = $this->curl->postEvent($event, $email, $userId, $data, $order->getStoreId());
+            // the device that placed the order, else the email contact as before
+            $hwid = $this->orderValue($order, $this->pushwooshOrderHelper->getHwidColumn($order->getStoreId())) ?: (string)$email;
+            $return = $this->curl->postEvent($event, $hwid, $userId, $data, $order->getStoreId());
 
             $this->syncState->markSynced($order);
         } catch (\Exception $e) {
@@ -307,5 +321,10 @@ class OrderDataSend
         $customerModel = $this->customerFactory->create();
         $this->customerResource->load($customerModel, $customerId);
         return $customerModel;
+    }
+
+    private function orderValue($order, string $column): string
+    {
+        return $column === '' ? '' : trim((string)$order->getData($column));
     }
 }

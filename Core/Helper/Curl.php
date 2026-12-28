@@ -162,6 +162,22 @@ class Curl extends AbstractHelper
         return $this->sendRequestRest('POST', $url, $headers, $bodyData);
     }
 
+    // Links an app device, known to Magento only by its HWID, to the customer's UserID in the store's project.
+    public function registerUser(string $hwid, string $userId, $storeId = null): array
+    {
+        $apiUrl = $this->pushwooshHelper->getApiUrl($storeId);
+        $apiKey = $this->pushwooshHelper->getApiKey($storeId);
+        $appCode = $this->pushwooshHelper->getAppCode($storeId);
+
+        $bodyData = $this->jsonHelper->serialize([
+            'application' => $appCode,
+            'hwid' => $hwid,
+            'userId' => $userId,
+        ]);
+
+        return $this->sendRequestRest('POST', $apiUrl . '/json/1.3/registerUser', $this->getHeaders($apiKey), $bodyData);
+    }
+
     /**
      * Unsubscribe a contact; the API has no device_type, so a channel is picked by its hwid form.
      *

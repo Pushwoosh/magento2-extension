@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Pushwoosh\Customer\Model\Customer">
+        <plugin name="pushwoosh_delivery_add_deliveries" type="Pushwoosh\Delivery\Plugin\AddDeliveriesToContact"/>
+    </type>
+    <type name="Magento\Customer\Api\CustomerRepositoryInterface">
+        <plugin name="pushwoosh_delivery_protect_attributes" type="Pushwoosh\Delivery\Plugin\ProtectDeliveryAttributes"/>
+    </type>
+</config>

@@ -4,12 +4,32 @@
             "pw_order_sync_status": true,
             "pw_sent_status": true,
             "pw_sync_attempts": true,
-            "pw_sync_updated_at": true
+            "pw_sync_updated_at": true,
+            "pw_utm_source": true,
+            "pw_utm_medium": true,
+            "pw_utm_campaign": true,
+            "pw_utm_content": true,
+            "pw_utm_term": true,
+            "pw_click_id": true,
+            "pw_click_id_type": true,
+            "pw_landing": true
         }
     },
     "sales_order_grid": {
         "column": {
             "pw_order_sync_status": true
+        }
+    },
+    "quote": {
+        "column": {
+            "pw_utm_source": true,
+            "pw_utm_medium": true,
+            "pw_utm_campaign": true,
+            "pw_utm_content": true,
+            "pw_utm_term": true,
+            "pw_click_id": true,
+            "pw_click_id_type": true,
+            "pw_landing": true
         }
     }
 }

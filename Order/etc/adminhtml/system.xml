@@ -68,6 +68,16 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>If set yes order is sync after place order.</comment>
                 </field>
+                <field id="hwid_column" translate="label comment" type="text" sortOrder="35" showInDefault="1">
+                    <label>Order HWID Column</label>
+                    <validate>validate-code</validate>
+                    <comment><![CDATA[sales_order column with the HWID of the device that placed the order (mobile app or Web SDK). When filled, order events go to that device; when empty or missing, to the customer's email contact. Leave empty to turn off.]]></comment>
+                </field>
+                <field id="source_column" translate="label comment" type="text" sortOrder="36" showInDefault="1">
+                    <label>Order Source Column</label>
+                    <validate>validate-code</validate>
+                    <comment><![CDATA[sales_order column whose value (e.g. website, mobileapp) is sent as the source attribute of order events. When empty or missing, source is "1" (as a string, so the attribute stays String).]]></comment>
+                </field>
 
             </group>
         </section>

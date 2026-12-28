@@ -59,6 +59,16 @@
                     <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>
                     <comment><![CDATA[Customer attribute holding the phone for SMS and WhatsApp contacts. When not used or empty for a customer, the telephone of the default billing address is taken. A number without a country code gets the billing address country, or the store default country.]]></comment>
                 </field>
+                <field id="hwid_attribute" translate="label comment" type="select" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Mobile App HWID Attribute</label>
+                    <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>
+                    <comment><![CDATA[Customer attribute where the mobile app stores the Pushwoosh HWID of the device (getHWID of the SDK), e.g. hwid_mobile. Every customer sync links that device to the customer's UserID with registerUser. The device must already be registered in this store's Pushwoosh project.]]></comment>
+                </field>
+                <field id="web_hwid_attribute" translate="label comment" type="select" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Website HWID Attribute</label>
+                    <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>
+                    <comment><![CDATA[Customer attribute where the storefront stores the Web SDK HWID (getHWID, with the app code prefix), e.g. hwid_web. Linked to the customer's UserID with registerUser the same way.]]></comment>
+                </field>
                 <field id="sms_consent_attribute" translate="label comment" type="select" sortOrder="26" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>SMS Consent Attribute</label>
                     <source_model>Pushwoosh\Customer\Model\Config\Source\CustomerAttributes</source_model>

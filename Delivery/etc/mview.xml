@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Mview/etc/mview.xsd">
+    <!-- own group: Magento's indexer crons never run it, the cron pw_delivery_changes_cron_job does -->
+    <view id="pushwoosh_customer_delivery" class="Pushwoosh\Delivery\Model\Mview\DeliveryChanges" group="pushwoosh_delivery">
+        <subscriptions>
+            <table name="pushwoosh_customer_delivery" entity_column="customer_id"
+                   subscription_model="Pushwoosh\Delivery\Model\Mview\DeliverySubscription"/>
+        </subscriptions>
+    </view>
+</config>

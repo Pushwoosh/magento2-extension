@@ -11,6 +11,7 @@
     "pushwoosh/customer": "1.0.*",
     "pushwoosh/abandonedcart": "1.0.*",
     "pushwoosh/order": "1.0.*",
-    "pushwoosh/web": "1.0.*"
+    "pushwoosh/web": "1.0.*",
+    "pushwoosh/delivery": "1.0.*"
   }
 }
