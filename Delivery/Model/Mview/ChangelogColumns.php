@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Pushwoosh\Delivery\Model\Mview;
 
+use Pushwoosh\Delivery\Model\DeliveryTable;
+
 // Columns the delivery triggers add to the changelog besides the customer ID.
 final class ChangelogColumns
 {
@@ -13,6 +15,7 @@ final class ChangelogColumns
 
     // changelog column => table column, from the new row on insert and update, from the old one on delete
     public const ROW = [
+        'pw_subscription_id' => DeliveryTable::SUBSCRIPTION_ID,
         'pw_region' => 'region',
         'pw_acw_customer_id' => 'acw_customer_id',
         'pw_next_delivery_date' => 'next_delivery_date',

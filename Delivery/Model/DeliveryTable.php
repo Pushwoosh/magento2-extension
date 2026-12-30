@@ -12,6 +12,9 @@ class DeliveryTable
 
     public const STATUS_ACTIVE = 'active';
 
+    // the shop's table may lack it
+    public const SUBSCRIPTION_ID = 'subscription_id';
+
     /**
      * @var ResourceConnection
      */
@@ -46,7 +49,7 @@ class DeliveryTable
         return strtolower(trim((string)$status)) === self::STATUS_ACTIVE;
     }
 
-    // Active rows of the customer, oldest first.
+    // Active rows of the customer, oldest first; all columns, as naming a missing subscription_id would fail.
     public function getActiveRows(int $customerId): array
     {
         if (!$this->exists()) {
@@ -55,7 +58,7 @@ class DeliveryTable
 
         $connection = $this->resource->getConnection();
         $select = $connection->select()
-            ->from($this->getName(), ['entity_id', 'region', 'acw_customer_id', 'next_delivery_date', 'delivery_status'])
+            ->from($this->getName())
             ->where('customer_id = ?', $customerId)
             ->order('entity_id ASC');
 

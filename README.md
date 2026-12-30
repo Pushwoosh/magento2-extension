@@ -81,15 +81,23 @@ created and filled by the shop itself:
 | `region`, `acw_customer_id` | city database and the customer ID in it |
 | `next_delivery_date` | datetime |
 | `delivery_status` | only `active` rows are sent |
+| `subscription_id` | optional, `varchar(255)` NULL: the subscription's own ID, unique within the customer and never changed |
+
+Without `subscription_id` two subscriptions with the same region, ACW ID and date look the same in the tag and in the
+events. Add the column before `setup:upgrade`; added later, it needs one more `setup:upgrade`, or the events go
+without the ID. Drop it only together with a `setup:upgrade` right after: until then the triggers fail every write to
+the table. Fill the ID in existing rows after that `setup:upgrade`: the next minute's cron resends the tag and posts no
+events. An ID filled earlier, while the triggers do not know the column, reaches the tag only with the customer's next
+sync or the hourly resync.
 
 Stores → Configuration → Pushwoosh → Recurring Deliveries → **Send Deliveries** = Yes, per store view:
 - **Object tag.** Every customer sync sends all active rows as one user-specific tag (default name `subscriptions`),
-  one object per row: `region`, `acw_customer_id`, `next_delivery_date`, `status`. The tag is replaced as a whole;
+  one object per row: `subscription_id` (when filled), `region`, `acw_customer_id`, `next_delivery_date`, `status`. The tag is replaced as a whole;
   a customer whose last active row is gone gets an empty list. Pushwoosh creates the tag on the first value when the
   account allows tag auto-creation and object tags: user-specific Object list, field types guessed from that value
-  (`acw_customer_id` of digits → Integer, `next_delivery_date` → Date, the rest String); fields that show up later are
-  added. A value that no longer fits the types (e.g. a non-numeric `acw_customer_id`) is dropped, so create the tag by
-  hand with `acw_customer_id` as String if such IDs are expected. Pushwoosh keeps up to 100 objects and 64 KB per value.
+  (`acw_customer_id` and `subscription_id` of digits → Integer, `next_delivery_date` → Date, the rest String); fields that show up later are
+  added. A value that no longer fits the types (e.g. a non-numeric ID) rejects the whole new value and the stored one stays, so create the tag by hand
+  with `acw_customer_id` and `subscription_id` as String if such IDs are expected. Pushwoosh keeps up to 100 objects and 64 KB per value.
 - **UserID.** The ACW customer ID of the first active row (e.g. `1000123`, the value the mobile app passes to
   `setUserId`) fills the customer attribute `pw_user_id` once; later rows
   never change it, since a new UserID splits the Pushwoosh profile and its event history. Choose
@@ -107,7 +115,7 @@ Stores → Configuration → Pushwoosh → Recurring Deliveries → **Send Deliv
   - `PW_SubscriptionCanceled`: an active row becomes inactive (`reason` = `status`) or is deleted (`reason` = `deleted`);
   - `PW_DeliveryDateChanged`: `next_delivery_date` of an active row changes (`previous_next_delivery_date`).
 
-  Attributes: `region`, `acw_customer_id`, `next_delivery_date`, `status`. Update rows in place: a row deleted and
+  Attributes: `subscription_id` (when filled), `region`, `acw_customer_id`, `next_delivery_date`, `status`. Update rows in place: a row deleted and
   inserted again is sent as a cancel and a start.
 - **Safety net.** The cron `pw_delivery_resync_cron_job` (hourly) resends **Customers Resent per Hour** customers in
   turn (default 2000): those of the table and those that were sent a non-empty tag, so a change the triggers missed,
