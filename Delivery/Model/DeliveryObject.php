@@ -10,6 +10,7 @@ class DeliveryObject
     public static function fromRow(array $row): array
     {
         return array_filter([
+            'subscription_id' => self::text($row['subscription_id'] ?? null),
             'region' => self::text($row['region'] ?? null),
             'acw_customer_id' => self::text($row['acw_customer_id'] ?? null),
             'next_delivery_date' => self::text($row['next_delivery_date'] ?? null),
