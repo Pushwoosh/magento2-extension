@@ -24,6 +24,7 @@ use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Api\StoreRepositoryInterface;
 use Magento\Store\Model\StoreManagerInterface as StoreManagerInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\SalesRule\Model\CouponFactory;
 use Pushwoosh\Customer\Model\Customer;
 use Pushwoosh\Order\Model\OrderSyncState;
 use Pushwoosh\Core\Model\Attribution;
@@ -136,6 +137,11 @@ class OrderDataSend
     private $attribution;
 
     /**
+     * @var CouponFactory
+     */
+    private $couponFactory;
+
+    /**
      * OrderDataSend constructor.
      * @param ProductRepositoryInterfaceFactory $productRepositoryFactory
      * @param ImageFactory $imageHelperFactory
@@ -158,6 +164,7 @@ class OrderDataSend
      * @param TimezoneInterface $dateTime
      * @param OrderSyncState $syncState
      * @param Attribution $attribution
+     * @param CouponFactory $couponFactory
      */
     public function __construct(
         ProductRepositoryInterfaceFactory $productRepositoryFactory,
@@ -180,7 +187,8 @@ class OrderDataSend
         Customer $customer,
         TimezoneInterface $dateTime,
         OrderSyncState $syncState,
-        Attribution $attribution
+        Attribution $attribution,
+        CouponFactory $couponFactory
     ) {
         $this->_productRepositoryFactory = $productRepositoryFactory;
         $this->imageHelperFactory = $imageHelperFactory;
@@ -203,6 +211,7 @@ class OrderDataSend
         $this->dateTime = $dateTime;
         $this->syncState = $syncState;
         $this->attribution = $attribution;
+        $this->couponFactory = $couponFactory;
     }
 
     /**
@@ -286,6 +295,10 @@ class OrderDataSend
             if ($order->getQuoteId()) {
                 $data["cartId"] = (string)$order->getQuoteId();
             }
+            $couponCode = $this->couponCode($order);
+            if ($couponCode !== '') {
+                $data["couponCode"] = $couponCode;
+            }
             if ($this->attribution->isEnabled($order->getStoreId())) {
                 $data += $this->attribution->toEventData($order);
             }
@@ -321,6 +334,18 @@ class OrderDataSend
         $customerModel = $this->customerFactory->create();
         $this->customerResource->load($customerModel, $customerId);
         return $customerModel;
+    }
+
+    /**
+     * The order keeps the code as the shopper typed it, journeys compare it case-sensitively.
+     */
+    private function couponCode($order): string
+    {
+        $typedCode = trim((string)$order->getCouponCode());
+        if ($typedCode === '') {
+            return '';
+        }
+        return (string)$this->couponFactory->create()->loadByCode($typedCode)->getCode() ?: $typedCode;
     }
 
     private function orderValue($order, string $column): string
