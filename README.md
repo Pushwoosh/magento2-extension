@@ -52,6 +52,24 @@ attributes on its own, and a whole or zero amount types a sum as Integer, so cre
 after deleting them (Control Panel → Events): `source` String, `totalPrice`, `shippingAmount`, `taxAmount`,
 `discountAmount` Price. Otherwise check the types of all three events once each has arrived.
 
+### Order coupon
+`PW_OrderCreated`, `PW_OrderUpdated` and `PW_OrderCanceled` carry `couponCode`, the coupon applied to the order, in
+the letter case set in the cart price rule, however the shopper typed it; if the coupon has been deleted since, as the
+shopper typed it. An order without a coupon has no such attribute. Add `couponCode` as String to the three events by
+hand (Control Panel → Events) before the first order with a coupon: Pushwoosh guesses the type from the first value,
+so a code that looks like a date (`2026-01-01`) or a version (`1.2.3`) would make it Date or Version, and ordinary
+codes would then be dropped.
+
+To end a journey on an order with the same coupon, set the matching in both places:
+- **Trigger-based entry**: **Multiple active sessions per user**, with the coupon attribute of the entry event as the
+  session identifier;
+- **Conversion goal** `PW_OrderCreated`: `couponCode` in **Multi-session attribute matching**, and
+  **End journey after this event**.
+
+The attribute names may differ, the values must be equal, letter case included. Without the matching in either place any
+order counts as the goal, with another coupon or with none; with it in one place only, the order with that coupon is
+not counted.
+
 ### Recurring deliveries (module Pushwoosh_Delivery)
 For shops that keep recurring deliveries (subscriptions) of a customer in the table `pushwoosh_customer_delivery`,
 created and filled by the shop itself:
